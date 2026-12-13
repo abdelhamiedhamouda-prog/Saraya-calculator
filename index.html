@@ -6765,7 +6765,11 @@ function quickSave() {
   });
   if (!q.errors.length && !ready.length) q.errors = ["اكتب مقاس شباك واحد على الأقل."];
   if (q.errors.length) { renderAll(); return; }
-  for (const data of ready) state.windows.push(Object.assign({ id: uid(), project_id: p.id }, data));
+  for (const data of ready) {
+    /* الإدخال السريع مش بيسأل عن الكود: كل سطر ياخد الكود اللي بعده أوتوماتيك */
+    if (!String(data.code || "").trim() && window.pbNextCode) data.code = pbNextCode();
+    state.windows.push(Object.assign({ id: uid(), project_id: p.id }, data));
+  }
   q.rows = [];
   state.tab = "windows";
   renderAll();
@@ -6808,6 +6812,8 @@ document.addEventListener("keydown", (e) => {
 function resetForm() {
   state.form = { editingId: null, systemId: state.form.systemId, code: "", width: "", height: "",
     qty: "1", color: "", location: "", note: "", photo: "", photoName: "", photoError: "", error: "" };
+  /* كود الشباك التلقائي: يظهر جاهز ولسه قابل للتعديل */
+  if (window.pbNextCode) { state.form.code = pbNextCode(); state.form.pbAuto = state.form.code; }
 }
 function windowDataFromForm(f) {
   const w = parseFloat(f.width), h = parseFloat(f.height), q = parseInt(f.qty, 10);
@@ -6833,6 +6839,7 @@ function submitSurvey() {
   const keepSystem = f.systemId, keepColor = f.color;
   state.surveyForm = { systemId: keepSystem, code: "", width: "", height: "", qty: "1",
     color: keepColor, location: "", note: "", photo: "", photoName: "", photoError: "", error: "" };
+  if (window.pbNextCode) { state.surveyForm.code = pbNextCode(); state.surveyForm.pbAuto = state.surveyForm.code; }
   renderAll();
   const warnings = projectWarnings(computedWindows(), buildOrder(computedWindows()));
   showNotice((warnings.length
@@ -8935,10 +8942,67 @@ function pbScanHtml() {
     "</section>";
 }
 
+/* ---------- 4b) كود الشباك التلقائي ---------- */
+function pbNextCode() {
+  var wins = [];
+  try { wins = typeof projectWindows === "function" ? projectWindows() : []; } catch (e) { wins = []; }
+  var prefix = "W", max = 0, hasNum = false;
+  wins.forEach(function (w) {
+    var c = String(w.code || "").trim();
+    if (!c) return;
+    var m = c.match(/^(.*?)(\d+)$/);
+    if (!m) return;
+    var n = parseInt(m[2], 10);
+    if (!isFinite(n)) return;
+    if (!hasNum || n > max) { max = n; hasNum = true; if (m[1]) prefix = m[1]; }
+  });
+  var n = hasNum ? max + 1 : 1, code, guard = 0;
+  do {
+    code = prefix + (n < 10 ? "0" + n : String(n));
+    n++; guard++;
+  } while (guard < 5000 && wins.some(function (w) {
+    return String(w.code || "").trim().toLowerCase() === code.toLowerCase();
+  }));
+  return code;
+}
+window.pbNextCode = pbNextCode;
+
 /* ---------- 5) ربط كل حاجة بعد كل رسم ---------- */
 function pbAfterRender() {
   if (state.tab !== "scan") pbScanStop();
   if (state.tab === "windows") pbInjectWinFields();
+  /* كود الشباك التلقائي: يظهر جاهز ولو الحالة رجعت من الحفظ التلقائي بكود فاضي */
+  if (state.tab === "windows" && state.form && state.form.editingId == null) {
+    var ci = document.getElementById("fCode");
+    if (!state.form.code) {
+      state.form.code = pbNextCode();
+      state.form.pbAuto = state.form.code;
+      if (ci && !ci.value) ci.value = state.form.code;
+    } else if (state.form.pbAuto && state.form.code === state.form.pbAuto) {
+      /* الكود ده اتوماتيك ولسه زي ما هو: نعيد حسابه بعد حذف/تراجع عشان ما يبقاش قديم */
+      var fresh = pbNextCode();
+      if (fresh !== state.form.code) {
+        state.form.code = fresh;
+        state.form.pbAuto = fresh;
+        if (ci) ci.value = fresh;
+      }
+    }
+  }
+  if (state.tab === "survey" && state.surveyForm) {
+    var si = document.getElementById("sCode");
+    if (!state.surveyForm.code) {
+      state.surveyForm.code = pbNextCode();
+      state.surveyForm.pbAuto = state.surveyForm.code;
+      if (si && !si.value) si.value = state.surveyForm.code;
+    } else if (state.surveyForm.pbAuto && state.surveyForm.code === state.surveyForm.pbAuto) {
+      var sfresh = pbNextCode();
+      if (sfresh !== state.surveyForm.code) {
+        state.surveyForm.code = sfresh;
+        state.surveyForm.pbAuto = sfresh;
+        if (si) si.value = sfresh;
+      }
+    }
+  }
   if (state.tab === "prices") {
     var host = document.getElementById("tabContent");
     if (host && !document.getElementById("pbRatesCard")) host.insertAdjacentHTML("beforeend", pbRatesCardHtml());
@@ -8999,6 +9063,8 @@ document.addEventListener("input", function (e) {
     }
     return;
   }
+  if (t.id === "fCode") { state.form.pbAuto = ""; return; }
+  if (t.id === "sCode") { state.surveyForm.pbAuto = ""; return; }
   if (t.id === "fFinish") { state.form.finish = t.value; return; }
   if (t.id === "fGlass") { state.form.glassType = t.value; return; }
   var rate = t.getAttribute && t.getAttribute("data-pb-rate");
