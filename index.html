@@ -2034,7 +2034,18 @@ function cachedPlan(row, kerf, remnants) {
    كلها وعدد كل كود مطابق لقطعه فعلًا. */
 const cutLabel = (cut) => cut.code + " · " + mm(cut.len) +
   (cut.angleShort ? " · " + cut.angleShort : "");
-const cutsText = (cuts) => (cuts || []).map(cutLabel).join(" + ");
+const cutsText = (cuts) => {
+  /* تجميع القصّات المتطابقة المتتالية: الكود · المقاس · الزاوية ×العدد،
+     ومجموع الأعداد = عدد القطع في العود. */
+  const out = [];
+  for (const cut of cuts || []) {
+    const key = cut.code + "|" + Math.round(cut.len * 1000) / 1000 + "|" + (cut.angleShort || "");
+    const last = out[out.length - 1];
+    if (last && last.key === key) last.n++;
+    else out.push({ key: key, n: 1, label: cutLabel(cut) });
+  }
+  return out.map((g) => g.label + (g.n > 1 ? " ×" + g.n : "")).join(" + ");
+};
 function groupedPiecesText(row) {
   const groups = new Map();
   for (const item of row.pieceItems || []) {
@@ -5261,7 +5272,7 @@ function reportSections(computed, order, glass, screen, t) {
         esc((r.oversizeCuts || []).map(cutLabel).join("، ")) + " مم</td></tr>");
     plan.push(htmlBlock('<p class="rp-intro">القطع بالمقاس والزاوية وأكواد شبابيكها: ' +
       esc(groupedPiecesText(r)) + "</p>"));
-    plan.push(tableBlock(["العود", "القصّات — الكود · المقاس (مم) · زاوية القص", "الباقي"], rows));
+    plan.push(tableBlock(["العود", "القصّات بترتيب القص — الكود · المقاس (مم) · الزاوية ×العدد", "الباقي"], rows));
   }
   plan.push(htmlBlock('<div class="rp-note"><b>خلاصة الخطة:</b> ' + fmt(t.bars, 0) + " عود، إجمالي الهالك " +
     fmt(wasteTotal / 100, 2) + " م، ونسبة استغلال الأعواد " +
@@ -6324,7 +6335,7 @@ function buildExcelSheets() {
 
   const planRows = [
     [title("خطة تقطيع البارات") + " — سمك المنشار " + fmt(state.settings.kerf * 10, 1) + " مم"],
-    ["النظام", "القطاع", "اللون / التشطيب", "العود (قياسي/بديل/باقي)", "طول العود (مم)", "القصّات — الكود · المقاس (مم) · زاوية القص",
+    ["النظام", "القطاع", "اللون / التشطيب", "العود (قياسي/بديل/باقي)", "طول العود (مم)", "القصّات بترتيب القص — الكود · المقاس (مم) · الزاوية ×عدد القطع المتطابقة",
      "زوايا القص في العود", "عدد القطع", "المستعمل (مم)", "الباقي (مم)", "تكلفة العود", "توفير الخطة عن أقل قياسي"],
   ];
   for (const r of order) {
