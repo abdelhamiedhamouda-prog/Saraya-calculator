@@ -628,6 +628,18 @@ textarea.importbox{min-height:9rem;direction:ltr;text-align:left;unicode-bidi:pl
 @media(min-width:1024px){.bk-box{display:none}}
 details.banner .row{display:none}
 
+/* --- شريط التراجع --- */
+.undo-bar{position:fixed;inset-inline:.5rem;bottom:calc(.6rem + env(safe-area-inset-bottom,0px));z-index:80;
+  display:flex;align-items:center;gap:.5rem;padding:.55rem .7rem;border-radius:.85rem;
+  background:#1B365D;color:#fff;box-shadow:0 10px 30px -10px rgba(10,20,40,.6);
+  transform:translateY(140%);transition:transform .22s ease,opacity .22s ease;opacity:0}
+.undo-bar.on{transform:none;opacity:1}
+.undo-bar[hidden]{display:none}
+#undoText{flex:1;min-width:0;font-size:.82rem;font-weight:700;line-height:1.35;overflow:hidden;text-overflow:ellipsis}
+#undoBtn{flex:none;min-height:2.3rem;padding:0 .8rem;border-radius:.6rem;border:0;background:#fff;color:#1B365D;font:inherit;font-weight:800;font-size:.85rem;cursor:pointer}
+#undoClose{flex:none;width:2.2rem;height:2.2rem;border-radius:.6rem;border:1px solid rgba(255,255,255,.4);background:transparent;color:#fff;font-size:.9rem;cursor:pointer}
+@media(min-width:1024px){.undo-bar{inset-inline:auto;right:1.5rem;left:auto;max-width:26rem}}
+
 </style>
 </head>
 <body>
@@ -684,6 +696,7 @@ details.banner .row{display:none}
   </div>
 </div>
 
+<div id="undoBar" class="undo-bar no-print" role="status" hidden><span id="undoText"></span><button type="button" id="undoBtn">تراجع</button><button type="button" id="undoClose" aria-label="إغلاق">✕</button></div>
 <div id="sheetBack" hidden></div>
 <div id="pdfWork" hidden aria-hidden="true"></div>
 <div id="reportOverlay" hidden role="dialog" aria-label="معاينة تقرير PDF للطباعة"></div>
@@ -6890,6 +6903,7 @@ document.addEventListener("click", (e) => {
   else if (action === "delete-project") {
     const p = activeProject();
     if (!p) return;
+    undoSnapshot("حذف المشروع «" + p.name + "»");
     state.windows = state.windows.filter((w) => w.project_id !== p.id);
     state.projects = state.projects.filter((x) => x.id !== p.id);
     if (state.projects.length === 0) state.projects.push({ id: uid(), name: "مشروع جديد", color: "" });
@@ -6941,6 +6955,8 @@ document.addEventListener("click", (e) => {
     renderAll(); showNotice("اتكرر الشباك." + remnantNoticeText(remnantMatches));
   }
   else if (action === "delete-window") {
+    const delWin = state.windows.find((x) => x.id === id);
+    undoSnapshot("حذف الشباك " + ((delWin && delWin.code) ? delWin.code : "#" + id));
     state.windows = state.windows.filter((x) => x.id !== id);
     if (state.form.editingId === id) resetForm();
     renderAll(); showNotice("اتحذف الشباك.");
@@ -7801,6 +7817,7 @@ var pbOpen = false;
       var l = priceListById(id);
       if (!l) return;
       if (!window.confirm("هتتستبدل أسعار المشروع الحالي بأسعار «" + l.name + "». تكمل؟")) return;
+      undoSnapshot("تطبيق أسعار «" + l.name + "»");
       applyPriceSnapshot(l.snapshot);
       renderAll();
       showNotice("اتطبقت أسعار «" + l.name + "» على المشروع.");
@@ -7810,6 +7827,8 @@ var pbOpen = false;
       showNotice("اتحددت القائمة كافتراضية لكل مشروع جديد.");
     } else if (act === "price-delete") {
       if (btn.dataset.armed !== "1") return; /* الزرار بيسأل قبل الحذف */
+      var dl = priceListById(id);
+      undoSnapshot("حذف قائمة الأسعار «" + (dl ? dl.name : "") + "»");
       state.priceLists = (state.priceLists || []).filter(function (x) { return String(x.id) !== String(id); });
       if (String(state.priceDefaultId) === String(id)) state.priceDefaultId = null;
       renderAll();
@@ -7846,6 +7865,26 @@ var pbOpen = false;
 
   var cp = document.getElementById("clientPdfBtn");
   if (cp) cp.addEventListener("click", function () { exportClientPdf(); });
+})();
+
+/* ================= v2: أزرار التراجع ================= */
+(function () {
+  var bar = document.getElementById("undoBar");
+  var btn = document.getElementById("undoBtn");
+  var close = document.getElementById("undoClose");
+  if (btn) btn.addEventListener("click", function () { undoLast(); });
+  if (close) close.addEventListener("click", function () {
+    if (bar) { bar.classList.remove("on"); setTimeout(function () { bar.hidden = true; }, 220); }
+  });
+  document.addEventListener("keydown", function (e) {
+    var mod = e.metaKey || e.ctrlKey;
+    if (!mod || (e.key !== "z" && e.key !== "Z") || e.shiftKey) return;
+    var t = e.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+    if (!undoStack.length) return;
+    e.preventDefault();
+    undoLast();
+  });
 })();
 
 /* ================= v2: بيانات الشركة ================= */
@@ -8161,6 +8200,7 @@ function backupRestoreFromText(text) {
     const np = data.projects.length, nw = (data.windows || []).length;
     if (!window.confirm("هيتم استبدال كل اللي عندك دلوقتي (" + state.projects.length + " مشروع و" + state.windows.length +
       " شباك) بالنسخة دي (" + np + " مشروع و" + nw + " شباك). تكمل؟")) return;
+    undoSnapshot("استرجاع نسخة احتياطية فوق البيانات الحالية");
     applyFullBackup(data);
     showNotice("اترجعت النسخة الاحتياطية: " + np + " مشروع و" + nw + " شباك.");
     return;
@@ -8171,6 +8211,50 @@ function backupRestoreFromText(text) {
     return;
   }
   showNotice("الملف ده مش نسخة احتياطية للحاسبة — تأكد إنك اخترت الملف الصح.");
+}
+
+/* ================= v2: تراجع ================= */
+var undoStack = [];
+var UNDO_KEYS = ["projects", "windows", "activeProjectId", "settings", "quote", "costs", "company",
+  "priceLists", "priceDefaultId", "marginTarget", "accessoryOverrides", "accessoryPrices", "remnants",
+  "tracking", "purchaseOrders", "inventory", "weights", "kgPrice", "checks", "glassOrder", "compare"];
+var undoHideTimer = 0;
+function undoSnapshot(label) {
+  try {
+    var data = {};
+    UNDO_KEYS.forEach(function (k) {
+      data[k] = state[k] === undefined ? null : JSON.parse(JSON.stringify(state[k]));
+    });
+    undoStack.push({ label: label, at: Date.now(), data: data });
+    if (undoStack.length > 12) undoStack.shift();
+  } catch (e) { /* لو الصور كبيرة وJSON فشل، منعطّلش الإجراء نفسه */ }
+  renderUndoBar();
+}
+function undoLast() {
+  if (!undoStack.length) return false;
+  var snap = undoStack.pop();
+  UNDO_KEYS.forEach(function (k) {
+    if (snap.data[k] !== null && snap.data[k] !== undefined) state[k] = snap.data[k];
+  });
+  renderAll();
+  renderUndoBar();
+  showNotice("اتلغى: " + snap.label + " — رجعت زي ما كانت.");
+  return true;
+}
+function renderUndoBar() {
+  var bar = document.getElementById("undoBar");
+  if (!bar) return;
+  var top = undoStack.length ? undoStack[undoStack.length - 1] : null;
+  if (!top) { bar.hidden = true; bar.classList.remove("on"); return; }
+  var txt = document.getElementById("undoText");
+  if (txt) txt.textContent = top.label + " — تراجع";
+  bar.hidden = false;
+  requestAnimationFrame(function () { bar.classList.add("on"); });
+  clearTimeout(undoHideTimer);
+  undoHideTimer = setTimeout(function () {
+    bar.classList.remove("on");
+    setTimeout(function () { if (!bar.classList.contains("on")) bar.hidden = true; }, 250);
+  }, 14000);
 }
 
 </script>
