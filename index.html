@@ -573,7 +573,8 @@ textarea.importbox{min-height:9rem;direction:ltr;text-align:left;unicode-bidi:pl
   #app .stats{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;
     -webkit-overflow-scrolling:touch;padding-bottom:.2rem;scrollbar-width:none}
   #app .stats::-webkit-scrollbar{display:none}
-  #app .stats>.stat{flex:0 0 auto;min-width:8.4rem;scroll-snap-align:start}
+  #app .stats>.stat{flex:0 0 auto;min-width:7.1rem;scroll-snap-align:start}
+  #app .stats{mask-image:linear-gradient(to left,transparent 0,#000 14px);-webkit-mask-image:linear-gradient(to left,transparent 0,#000 14px)}
   #app .stats:not(.all)>.stat:nth-child(n+5):not(.alert){display:none}
 }
 .stats-toggle{display:block;margin:.2rem auto 0;background:none;border:0;color:var(--accent);font-weight:800;font-size:.76rem;cursor:pointer;min-height:1.6rem}
@@ -615,6 +616,18 @@ textarea.importbox{min-height:9rem;direction:ltr;text-align:left;unicode-bidi:pl
   .wincard{padding:.85rem}
 }
 
+/* --- نسخة احتياطية --- */
+.bk-box{display:flex;flex-direction:column;gap:.45rem;padding:.6rem .7rem;border:1px solid var(--border);border-radius:.8rem;background:var(--brand-soft);margin-bottom:.2rem}
+.bk-line{font-size:.78rem;line-height:1.5;color:var(--dim);font-weight:600}
+.bk-line .warn{color:var(--danger);font-weight:800}
+@media(max-width:1023px){
+  #app .topbar .export-actions .btn,#app .topbar .export-actions .bk-box .btn{color:var(--text);background:var(--surface);border:1px solid var(--border)}
+  #app .topbar .export-actions .btn-primary{color:#fff;background:var(--brand-red);border:0}
+}
+.bk-box .btn{background:var(--surface)}
+@media(min-width:1024px){.bk-box{display:none}}
+details.banner .row{display:none}
+
 </style>
 </head>
 <body>
@@ -630,6 +643,12 @@ textarea.importbox{min-height:9rem;direction:ltr;text-align:left;unicode-bidi:pl
     </div>
     <button type="button" class="ab-more no-print" id="exportOpen" aria-haspopup="dialog" aria-controls="exportSheet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="m7 10 5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>تصدير</button>
     <div class="export-actions no-print" id="exportSheet" role="dialog" aria-label="تصدير ومشاركة">
+      <div class="bk-box">
+        <div class="bk-line" id="backupLine"></div>
+        <button type="button" class="btn" id="backupSaveBtn">نسخة احتياطية كاملة (كل المشاريع)</button>
+        <button type="button" class="btn" id="backupRestoreBtn">استرجاع من نسخة احتياطية</button>
+        <input type="file" id="backupFile" accept=".json,application/json" hidden />
+      </div>
       <button type="button" class="btn-primary" id="pdfBtn">تنزيل PDF</button>
       <button type="button" class="btn" id="excelBtn">تنزيل إكسل</button>
       <button type="button" class="btn" id="reportBtn">عرض التقرير والطباعة</button>
@@ -1353,6 +1372,8 @@ const state = {
   priceLists: [],
   priceDefaultId: null,
   marginTarget: 25,
+  backupAt: null,
+  backupProjects: 0,
   accessoryOverrides: {},
   accessoryPrices: {},
   costs: { glassM2: 0, screenM2: 0, installM2: 0, installPerWindow: 0, transport: 0, other: 0, wastePct: 0, adminPct: 0 },
@@ -7609,7 +7630,7 @@ window.addEventListener("unhandledrejection", (e) => {
 const AutoSave = (() => {
   const KEYS = ["projects", "windows", "activeProjectId", "settings", "tab", "form", "surveyForm", "quote",
     "accessoryOverrides", "accessoryPrices", "costs", "remnants", "tracking", "compare", "purchaseOrders",
-    "inventory", "weights", "kgPrice", "checks", "glassOrder", "importText", "quick", "company", "priceLists", "priceDefaultId", "marginTarget"];
+    "inventory", "weights", "kgPrice", "checks", "glassOrder", "importText", "quick", "company", "priceLists", "priceDefaultId", "marginTarget", "backupAt", "backupProjects"];
   let db = null, last = "", ready = false, timer = 0, chain = Promise.resolve();
   const status = (t) => { const el = document.getElementById("saveState"); if (el) el.textContent = t; };
   const open = () => new Promise((ok, no) => {
@@ -7695,6 +7716,7 @@ var pbOpen = false;
   }
   function openSheet(el) {
     if (!el) return;
+    if (el === exp && typeof renderBackupLine === "function") renderBackupLine();
     el.classList.add("open");
     showBack();
   }
@@ -7806,6 +7828,20 @@ var pbOpen = false;
     state.marginTarget = parseFloat(e.target.value) || 0;
     var box = document.getElementById("marginResult");
     if (box) box.innerHTML = marginResultText(e.target.value);
+  });
+
+  var bs = document.getElementById("backupSaveBtn");
+  if (bs) bs.addEventListener("click", function () { backupDownload(); });
+  var br = document.getElementById("backupRestoreBtn");
+  var bf = document.getElementById("backupFile");
+  if (br && bf) br.addEventListener("click", function () { bf.value = ""; bf.click(); });
+  if (bf) bf.addEventListener("change", function () {
+    var f = bf.files && bf.files[0];
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function () { backupRestoreFromText(String(r.result)); };
+    r.onerror = function () { showNotice("مش قادر أقرا الملف."); };
+    r.readAsText(f);
   });
 
   var cp = document.getElementById("clientPdfBtn");
@@ -8042,6 +8078,99 @@ function marginCardHtml(cs) {
     '<p class="note" id="marginResult" style="margin:.6rem 0 0">' + marginResultText(def) + "</p>" +
     '<div class="actions"><button type="button" class="btn-primary" data-action="margin-apply">احسب وطبّق على عرض السعر</button>' +
     '<button type="button" class="btn" data-action="tab" data-tab="quote">روح لعرض السعر</button></div></section>';
+}
+
+/* ================= v2: نسخة احتياطية كاملة ================= */
+function backupPayload() {
+  return {
+    app: "saraya-full-backup", version: 3, exportedAt: new Date().toISOString(),
+    nextId: nextId, activeProjectId: state.activeProjectId,
+    projects: state.projects, windows: state.windows,
+    settings: state.settings, quote: state.quote, costs: state.costs,
+    company: state.company, priceLists: state.priceLists, priceDefaultId: state.priceDefaultId,
+    marginTarget: state.marginTarget, accessoryOverrides: state.accessoryOverrides,
+    accessoryPrices: state.accessoryPrices, remnants: state.remnants, tracking: state.tracking,
+    purchaseOrders: state.purchaseOrders, inventory: state.inventory, weights: state.weights,
+    kgPrice: state.kgPrice, checks: state.checks, glassOrder: state.glassOrder, compare: state.compare,
+  };
+}
+function renderBackupLine() {
+  const el = document.getElementById("backupLine");
+  if (!el) return;
+  const at = state.backupAt ? new Date(state.backupAt) : null;
+  if (!at || isNaN(at.getTime())) {
+    el.innerHTML = '<span class="warn">لسه ما عملتش نسخة احتياطية. اعملها دلوقتي — لو بيانات المتصفح اتمسحت، الشغل بيضيع.</span>';
+    return;
+  }
+  const days = Math.floor((Date.now() - at.getTime()) / 86400000);
+  const when = at.toLocaleDateString("ar-EG", { day: "numeric", month: "long", year: "numeric" }) +
+    " · " + at.toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" });
+  el.innerHTML = days >= 7
+    ? '<span class="warn">آخر نسخة احتياطية: ' + esc(when) + " — بقالك " + days + " يوم. اعمل نسخة جديدة.</span>"
+    : "آخر نسخة احتياطية: <b>" + esc(when) + "</b>" + (state.backupProjects ? " · " + state.backupProjects + " مشروع" : "");
+}
+function backupDownload() {
+  const payload = backupPayload();
+  const text = JSON.stringify(payload, null, 2);
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  const name = "saraya-backup-" + d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + ".json";
+  downloadBlob(name, new Blob([text], { type: "application/json;charset=utf-8" }));
+  state.backupAt = d.toISOString();
+  state.backupProjects = state.projects.length;
+  renderBackupLine();
+  showNotice("اتنزلت نسخة احتياطية كاملة: " + state.projects.length + " مشروع و" + state.windows.length + " شباك، باسم " + name + ".");
+}
+function applyFullBackup(d) {
+  const cp = (x, fb) => (x && typeof x === "object" ? JSON.parse(JSON.stringify(x)) : fb);
+  state.projects = cp(d.projects, []);
+  state.windows = cp(d.windows, []);
+  if (!state.projects.length) state.projects = [{ id: uid(), name: "مشروع جديد", color: "" }];
+  if (d.settings) state.settings = cp(d.settings, state.settings);
+  if (d.quote) state.quote = cp(d.quote, state.quote);
+  if (d.costs) state.costs = cp(d.costs, state.costs);
+  if (d.company) state.company = cp(d.company, state.company);
+  if (Array.isArray(d.priceLists)) state.priceLists = cp(d.priceLists, []);
+  state.priceDefaultId = d.priceDefaultId != null ? d.priceDefaultId : state.priceDefaultId;
+  if (d.marginTarget != null) state.marginTarget = d.marginTarget;
+  if (d.accessoryOverrides) state.accessoryOverrides = cp(d.accessoryOverrides, {});
+  if (d.accessoryPrices) state.accessoryPrices = cp(d.accessoryPrices, {});
+  if (Array.isArray(d.remnants)) state.remnants = cp(d.remnants, []);
+  if (d.tracking) state.tracking = cp(d.tracking, state.tracking);
+  if (Array.isArray(d.purchaseOrders)) state.purchaseOrders = cp(d.purchaseOrders, []);
+  if (d.inventory) state.inventory = cp(d.inventory, state.inventory);
+  if (d.weights) state.weights = cp(d.weights, {});
+  if (d.kgPrice != null) state.kgPrice = Number(d.kgPrice) || 0;
+  if (d.checks) state.checks = cp(d.checks, state.checks);
+  if (d.glassOrder) state.glassOrder = cp(d.glassOrder, state.glassOrder);
+  if (d.compare) state.compare = cp(d.compare, state.compare);
+  const ids = state.projects.map((p) => Number(p.id) || 0).concat(state.windows.map((w) => Number(w.id) || 0));
+  const maxId = ids.length ? Math.max.apply(null, ids) : 0;
+  nextId = Math.max(Number(d.nextId) || 1, maxId + 1);
+  const wantActive = d.activeProjectId;
+  state.activeProjectId = state.projects.some((p) => String(p.id) === String(wantActive))
+    ? wantActive : state.projects[0].id;
+  state.form = Object.assign({}, state.form, { editingId: null, error: "" });
+  resetForm();
+  renderAll();
+}
+function backupRestoreFromText(text) {
+  let data = null;
+  try { data = JSON.parse(text); } catch (e) { showNotice("الملف مش ملف JSON صالح."); return; }
+  if (data && data.app === "saraya-full-backup" && Array.isArray(data.projects)) {
+    const np = data.projects.length, nw = (data.windows || []).length;
+    if (!window.confirm("هيتم استبدال كل اللي عندك دلوقتي (" + state.projects.length + " مشروع و" + state.windows.length +
+      " شباك) بالنسخة دي (" + np + " مشروع و" + nw + " شباك). تكمل؟")) return;
+    applyFullBackup(data);
+    showNotice("اترجعت النسخة الاحتياطية: " + np + " مشروع و" + nw + " شباك.");
+    return;
+  }
+  if (data && data.app === "saraya-profile-calculator" && Array.isArray(data.windows)) {
+    if (!window.confirm("ده ملف مشروع واحد من النسخة القديمة. هيتضاف كمشروع جديد جنب مشاريعك الحالية. تكمل؟")) return;
+    importJson(new File([text], "old.json", { type: "application/json" }));
+    return;
+  }
+  showNotice("الملف ده مش نسخة احتياطية للحاسبة — تأكد إنك اخترت الملف الصح.");
 }
 
 </script>
