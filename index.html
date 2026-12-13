@@ -727,6 +727,25 @@ details.banner .row{display:none}
 }
 @media(min-width:640px){.pb-new{flex:0 0 auto;padding:0 1rem}}
 
+/* --- تقرير الهالك بالفلوس --- */
+.waste-bad{color:var(--danger);font-weight:800}
+.row-active{background:var(--brand-soft)}
+.saving-card{border:1px solid #B7E0D5;background:#F2FBF8;border-radius:.8rem;padding:.7rem .85rem;margin:.6rem 0}
+.sc-head{display:flex;flex-wrap:wrap;gap:.4rem .8rem;align-items:center;justify-content:space-between}
+.sc-save{background:#0F766E;color:#fff;border-radius:999px;padding:.15rem .6rem;font-weight:800;font-size:.8rem;white-space:nowrap}
+.sc-line{font-size:.82rem;color:var(--dim);margin:.4rem 0}
+.sc-arrange{display:flex;flex-direction:column;gap:.25rem;margin-top:.35rem}
+.sc-bin{display:flex;flex-wrap:wrap;gap:.2rem .6rem;font-size:.75rem;background:#fff;border:1px solid var(--border);border-radius:.5rem;padding:.28rem .5rem}
+.sc-bin span{font-weight:800;color:var(--accent);white-space:nowrap}
+.sc-bin em{font-style:normal;color:var(--dim);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+
+/* --- بطاقة التحسين قبل/بعد --- */
+.opt-card{border-color:#B7E0D5}
+.opt-summary{margin:.55rem 0 0;font-size:.9rem;background:#F2FBF8;border:1px solid #B7E0D5;border-radius:.6rem;padding:.5rem .7rem;color:#0F766E}
+.opt-badge{display:inline-block;font-size:.72rem;font-weight:800;background:#0F766E;color:#fff;border-radius:999px;padding:.12rem .5rem;margin-inline-start:.35rem;white-space:nowrap}
+.opt-badge.same{background:var(--surface);color:var(--dim);border:1px solid var(--border)}
+.report-page .opt-badge{background:#0F766E;color:#fff}
+
 </style>
 </head>
 <body>
@@ -1514,6 +1533,7 @@ const TABS = [
   { id: "cost", label: "التكلفة والربح" },
   { id: "glass", label: "الزجاج والسلك" },
   { id: "plan", label: "خطة التقطيع" },
+  { id: "wastecost", label: "تكلفة الهالك" },
   { id: "remnants", label: "بواقي الأعواد" },
   { id: "inventory", label: "مخزون الخامات" },
   { id: "purchase", label: "أوامر الشراء" },
@@ -1999,7 +2019,7 @@ function cachedPlan(row, kerf, remnants) {
     remnants.map((r) => [r.id, r.lengthCm]), row.price, row.altLengthCm, row.altPrice,
   ]);
   if (planCache.has(cacheKey)) return planCache.get(cacheKey);
-  const plan = planBarsWithStock(row.lengths, row.barLen, kerf, remnants, {
+  const plan = (window.pbOptimisedPlan ? pbOptimisedPlan : planBarsWithStock)(row, kerf, remnants, {
     standardPrice: row.price, altLengthCm: row.altLengthCm, altPrice: row.altPrice,
   });
   if (planCache.size > 240) planCache.clear();
@@ -2502,7 +2522,7 @@ function renderStats(t, warnings) {
 
 const TAB_GROUPS = [
   ["المقاسات", ["windows", "quick", "survey", "import", "checks"]],
-  ["التصنيع", ["mfgsheets", "plan", "labels", "remnants"]],
+  ["التصنيع", ["mfgsheets", "plan", "wastecost", "labels", "remnants"]],
   ["الخامات والشراء", ["order", "accessories", "glass", "glassorder", "inventory", "purchase"]],
   ["الأسعار والتسعير", ["prices", "cost", "quote"]],
   ["المالية والمتابعة", ["compare", "tracking"]],
@@ -2955,6 +2975,7 @@ function renderAll() {
   else if (state.tab === "cost") el.innerHTML = costTabHtml(computed, order, glass, screen);
   else if (state.tab === "glass") el.innerHTML = glassTabHtml(glass, screen);
   else if (state.tab === "plan") el.innerHTML = planTabHtml(order);
+  else if (state.tab === "wastecost") el.innerHTML = pbWasteTabHtml(order);
   else if (state.tab === "remnants") el.innerHTML = remnantsTabHtml(order);
   else if (state.tab === "inventory") el.innerHTML = inventoryTabHtml(computed, order, glass);
   else if (state.tab === "purchase") el.innerHTML = purchaseTabHtml(computed);
@@ -8362,6 +8383,7 @@ function planReportSections(order) {
     ]),
     htmlBlock('<p class="rp-intro">كل عود مرسوم بطوله الحقيقي، وكل قصّة بلون شباكها ورقمها في ترتيب القص، والمسافة الفاضلة في آخر العود بلون رمادي. ' +
       "سمك المنشار (الخصم بين القطع): <b>" + fmt(state.settings.kerf * 10, 1) + " مم</b>.</p>"),
+    htmlBlock(pbPlanOptPdfHtml(order)),
     htmlBlock(cpLegendHtml(cmap, true)),
   ];
   for (const r of order) {
@@ -8482,7 +8504,7 @@ function cpRowHtml(row, cmap) {
   var bars = row.plan.bars.map(function (bar, i) { return cpBarHtml(row, bar, i, cmap); }).join("");
   return '<section class="plansec"><h3>' + esc(row.sys.name) + " — " + esc(row.displayLabel) +
     '<span class="muted num" style="margin-inline-start:.5rem;font-weight:600">' + esc(orderRowMixText(row)) +
-    " · هالك " + fmt(row.wasteCm / 100, 2) + " م</span></h3>" +
+    " · هالك " + fmt(row.wasteCm / 100, 2) + " م</span> " + pbPlanCompareLine(row.plan, state.quote.currency) + "</h3>" +
     (row.optimizationApplied ? '<p class="note" style="margin:.35rem 0 0">تكلفة الخطة المختارة <b>' + money(row.planCost) + " " + esc(state.quote.currency) +
       "</b> مقابل أقل أعواد قياسية " + row.baselineBarsCount + " عود بتكلفة " + money(row.baselineCost) + " " + esc(state.quote.currency) +
       (row.planSaving > 0 ? " — <b>التوفير " + money(row.planSaving) + " " + esc(state.quote.currency) + "</b>" : " — لا توفير إضافي") + ".</p>" : "") +
@@ -8506,6 +8528,7 @@ function planTabHtmlV2(order) {
     '<div class="cp-summary"><span><b>' + totalBars + "</b> عود</span><span><b>" + totalPieces + "</b> قطعة</span><span>هالك <b>" +
     fmt(totalWaste / 100, 2) + "</b> م</span><span>" + cmap.list.length + " شباك</span></div>" +
     cpLegendHtml(cmap) +
+    pbPlanOptCardHtml(order) +
     '<div class="planlist">' + order.map(function (r) { return cpRowHtml(r, cmap); }).join("") + "</div>";
 }
 
@@ -9134,6 +9157,426 @@ function pbExtrasTableHtml(lines) {
 }
 pbAfterRender();
 try { renderAll(); } catch (e) {}
+
+/* ================= v5: تقرير الهالك بالفلوس ================= */
+function pbPricePerM(bar) {
+  if (!bar || !(bar.capacity > 0)) return 0;
+  var up = Math.max(0, Number(bar.unitPrice) || 0);
+  return up > 0 ? up / (bar.capacity / 100) : 0;
+}
+function pbBarWasteCost(bar) {
+  if (!bar) return 0;
+  var pm = pbPricePerM(bar);
+  if (!(pm > 0)) return 0;
+  return (Math.max(0, bar.waste) / 100) * pm;
+}
+function pbComputedForProject(projectId) {
+  return state.windows.filter(function (w) { return w.project_id === projectId; }).map(function (win) {
+    var sys = systemById(win.system_id);
+    return { win: win, sys: sys, result: sys.compute(win.width_cm, win.height_cm, paramsFor(sys)) };
+  });
+}
+/* ترتيب بديل (First-Fit Decreasing) بنفس الأعواد وأنواعها: بواقي المخزون
+   الأول (مجانية) وبعدين المشتراة. لو قطع كل حاجة بعدد أعواد مشتراة أقل
+   يبقى ده توفير حقيقي؛ وإلا مفيش توفير ومبنقولش رقم تقديري. */
+function pbRepack(row, kerf) {
+  var bars = (row.plan && row.plan.bars) || [];
+  var pieces = (row.lengths || []).slice().sort(function (a, b) { return b - a; });
+  if (!bars.length || !pieces.length) return null;
+  var remnants = bars.filter(function (b) { return b.source === "remnant"; })
+    .sort(function (a, b) { return a.capacity - b.capacity; });
+  var bought = bars.filter(function (b) { return b.source !== "remnant"; })
+    .sort(function (a, b) { return a.capacity - b.capacity; });
+  var bins = remnants.concat(bought).map(function (b) {
+    return { cap: b.capacity, used: 0, n: 0, waste: b.capacity, source: b.source,
+      unitPrice: Number(b.unitPrice) || 0, pieces: [] };
+  });
+  var placed = 0;
+  for (var i = 0; i < pieces.length; i++) {
+    var len = pieces[i], put = false;
+    for (var j = 0; j < bins.length; j++) {
+      var b = bins[j];
+      var need = len + (b.n ? kerf : 0);
+      if (b.cap - b.used - need >= -1e-9) {
+        b.used += need; b.n++; b.pieces.push(len); b.waste = b.cap - b.used;
+        placed++; put = true; break;
+      }
+    }
+    if (!put) return null;
+  }
+  if (placed !== pieces.length) return null;
+  var usedBought = bins.filter(function (b) { return b.source !== "remnant" && b.n > 0; });
+  var oldBought = bars.filter(function (b) { return b.source !== "remnant"; });
+  var freed = oldBought.length - usedBought.length;
+  var saving = 0;
+  if (freed > 0) {
+    var freedBars = oldBought.slice().sort(function (a, b) { return (Number(b.unitPrice) || 0) - (Number(a.unitPrice) || 0); }).slice(0, freed);
+    saving = freedBars.reduce(function (s, b) { return s + (Number(b.unitPrice) || 0); }, 0);
+  }
+  var oldWaste = bars.reduce(function (s, b) { return s + Math.max(0, b.waste); }, 0);
+  var newWaste = bins.reduce(function (s, b) { return s + Math.max(0, b.waste); }, 0);
+  return { bins: bins, placed: placed, total: pieces.length, oldBought: oldBought.length,
+    newBought: usedBought.length, freed: freed, saving: saving,
+    oldWasteCm: oldWaste, newWasteCm: newWaste };
+}
+function pbWasteRows(order) {
+  return order.map(function (r) {
+    var bars = (r.plan && r.plan.bars) || [];
+    var cost = bars.reduce(function (s, b) { return s + pbBarWasteCost(b); }, 0);
+    var boughtBars = bars.filter(function (b) { return b.source !== "remnant"; });
+    var pricePerM = boughtBars.length ? pbPricePerM(boughtBars[0]) : (r.price > 0 ? r.price / (r.barLen / 100) : 0);
+    var priced = boughtBars.length ? boughtBars.every(function (b) { return pbPricePerM(b) > 0; }) : pricePerM > 0;
+    var stockCm = bars.reduce(function (s, b) { return s + b.capacity; }, 0);
+    var usedCm = bars.reduce(function (s, b) { return s + b.used; }, 0);
+    return { row: r, bars: bars, wasteM: r.wasteCm / 100, cost: cost, pricePerM: pricePerM, priced: priced,
+      util: stockCm > 0 ? (usedCm / stockCm) * 100 : 0, barsCount: bars.length };
+  });
+}
+function pbWorstBars(rows) {
+  var all = [];
+  rows.forEach(function (wr) {
+    wr.bars.forEach(function (b, i) {
+      all.push({ row: wr.row, idx: i + 1, bar: b, wasteM: Math.max(0, b.waste) / 100,
+        cost: pbBarWasteCost(b), util: b.capacity > 0 ? (b.used / b.capacity) * 100 : 0 });
+    });
+  });
+  all.sort(function (a, b) { return b.cost - a.cost || b.wasteM - a.wasteM; });
+  return all;
+}
+function pbWasteTabHtml(order) {
+  if (!order.length) return '<p class="empty">ضيف شبابيك الأول عشان يتحسب هالك التقطيع وفلوسه.</p>';
+  var rows = pbWasteRows(order);
+  var cur = esc(state.quote.currency);
+  var totalWasteM = rows.reduce(function (s, r) { return s + r.wasteM; }, 0);
+  var totalCost = rows.reduce(function (s, r) { return s + r.cost; }, 0);
+  var aluminiumCost = rows.reduce(function (s, r) {
+    return s + (r.row.planCost != null ? r.row.planCost : r.row.planBarsCount * r.row.price);
+  }, 0);
+  var unpriced = rows.filter(function (r) { return !r.priced && r.bars.length; });
+  var boughtBars = rows.reduce(function (s, r) { return s + r.bars.filter(function (b) { return b.source !== "remnant"; }).length; }, 0);
+  var pct = aluminiumCost > 0 ? (totalCost / aluminiumCost) * 100 : null;
+  var worst = pbWorstBars(rows).filter(function (x) { return x.cost > 0 || x.wasteM > 0; }).slice(0, 8);
+
+  var html = pbPlanOptCardHtml(order) + '<section class="card"><h2>تكلفة الهالك بالفلوس</h2>' +
+    '<p class="note">الهالك = الجزء الفاضل في آخر كل عود ومش داخل في أي قصة. بنضربه في سعر متر نفس القطاع (سعر العود ÷ طوله) عشان تشوف الخسارة بالفلوس مش بالمتر بس. ' +
+    'البواقي اللي بتتسجل في المخزون ليها قيمة متبقية ومش خسارة كاملة — الرقم هنا للفاضل في الخطة الحالية.</p>' +
+    '<div class="kpirow">' +
+    '<div class="kpibox red"><div class="l">تكلفة الهالك</div><div class="v">' + money(totalCost) + " " + cur + "</div></div>" +
+    '<div class="kpibox"><div class="l">طول الهالك</div><div class="v">' + fmt(totalWasteM, 2) + " م</div></div>" +
+    '<div class="kpibox"><div class="l">نسبة الهالك من قيمة الألومنيوم</div><div class="v">' + (pct == null ? "—" : fmt(pct, 1) + "%") + "</div></div>" +
+    '<div class="kpibox"><div class="l">أعواد مشتراة</div><div class="v">' + fmt(boughtBars, 0) + "</div></div>" +
+    "</div>" +
+    (unpriced.length
+      ? '<div class="alerts" style="margin:.6rem 0"><b>فيه قطاعات من غير سعر عود:</b> ' +
+        unpriced.map(function (r) { return esc(r.row.displayLabel); }).join("، ") +
+        " — تكلفة هالكها مش داخلة في الإجمالي. حدّد سعر العود من تبويب «طلبية الألومنيوم» وارجع هنا.</div>"
+      : "") +
+    "</section>";
+
+  html += '<section class="card"><h2>أسوأ الأعواد — كل عود بيكلفك كام</h2>' +
+    '<p class="note">مرتّبة بالتكلفة. العود اللي استغلاله واطي هو اللي بياكل المكسب.</p>' +
+    '<div class="tablewrap"><table class="tbl cards"><thead><tr><th>#</th><th>القطاع</th><th>العود</th><th>الاستغلال</th><th>الهالك</th><th>التكلفة</th></tr></thead><tbody>' +
+    worst.map(function (w, i) {
+      var remnant = w.bar.source === "remnant";
+      return '<tr><td data-label="#">' + (i + 1) + "</td>" +
+        '<td data-label="القطاع" class="bold">' + esc(w.row.displayLabel) + "</td>" +
+        '<td data-label="العود">' + (remnant ? "باقي " : "جديد ") + w.idx + " · " + fmt(w.bar.capacity * 10, 0) + " مم</td>" +
+        '<td data-label="الاستغلال" class="num ' + (w.util < 60 ? "waste-bad" : "") + '">' + fmt(w.util, 1) + "%</td>" +
+        '<td data-label="الهالك" class="num">' + fmt(w.wasteM, 2) + " م</td>" +
+        '<td data-label="التكلفة" class="bold num">' + (remnant ? "من المخزون" : w.cost > 0 ? money(w.cost) + " " + cur : "—") + "</td></tr>";
+    }).join("") +
+    "</tbody></table></div></section>";
+
+  html += '<section class="card"><h2>الهالك لكل قطاع ولون</h2>' +
+    '<div class="tablewrap"><table class="tbl cards"><thead><tr><th>القطاع</th><th>النظام</th><th>اللون</th><th>أعواد</th><th>هالك (م)</th><th>سعر المتر</th><th>تكلفة الهالك</th><th>استغلال</th></tr></thead><tbody>' +
+    rows.map(function (r) {
+      return '<tr><td data-label="القطاع" class="bold">' + esc(r.row.label) + "</td>" +
+        '<td data-label="النظام">' + esc(r.row.sys.name) + "</td>" +
+        '<td data-label="اللون">' + esc(r.row.colorLabel || "—") + "</td>" +
+        '<td data-label="أعواد" class="num">' + fmt(r.barsCount, 0) + "</td>" +
+        '<td data-label="هالك" class="num">' + fmt(r.wasteM, 2) + "</td>" +
+        '<td data-label="سعر المتر" class="num">' + (r.pricePerM > 0 ? money(r.pricePerM) + " " + cur : "—") + "</td>" +
+        '<td data-label="التكلفة" class="bold num">' + (r.cost > 0 ? money(r.cost) + " " + cur : "—") + "</td>" +
+        '<td data-label="استغلال" class="num ' + (r.util < 60 ? "waste-bad" : "") + '">' + fmt(r.util, 1) + "%</td></tr>";
+    }).join("") +
+    '</tbody><tfoot><tr><td data-label="الإجمالي" colspan="4">الإجمالي</td><td data-label="هالك" class="num">' + fmt(totalWasteM, 2) +
+    '</td><td></td><td data-label="التكلفة" class="num">' + money(totalCost) + " " + cur + '</td><td></td></tr></tfoot></table></div></section>';
+
+  var kerf = state.settings.kerf;
+  var chances = [];
+  rows.forEach(function (wr) {
+    var rep = pbRepack(wr.row, kerf);
+    if (rep && rep.freed > 0 && rep.saving > 0) chances.push({ wr: wr, rep: rep });
+  });
+  html += '<section class="card"><h2>فرص توفير محققة</h2>';
+  if (chances.length) {
+    var totalSaving = chances.reduce(function (s, c) { return s + c.rep.saving; }, 0);
+    html += '<p class="note">الترتيب الحالي بيستخدم أعواد أكتر من اللازم في البنود دي. الترتيب البديل تحت مرتّب قطع فعلًا ومتأكد إن كل القطع داخلة، وبيقلل عدد الأعواد المشتراة — يعني توفير نقدي مباشر. التوفير الكلي: <b>' +
+      money(totalSaving) + " " + cur + "</b>.</p>" +
+      chances.map(function (c) {
+        return '<div class="saving-card"><div class="sc-head"><b>' + esc(c.wr.row.displayLabel) + "</b>" +
+          '<span class="sc-save">توفير ' + money(c.rep.saving) + " " + cur + "</span></div>" +
+          '<div class="sc-line">الأعواد المشتراة: <b>' + c.rep.oldBought + "</b> ← <b>" + c.rep.newBought + "</b> · الهالك: <b>" +
+          fmt(c.rep.oldWasteCm / 100, 2) + "</b> م ← <b>" + fmt(c.rep.newWasteCm / 100, 2) + "</b> م</div>" +
+          '<div class="sc-arrange">' + c.rep.bins.filter(function (b) { return b.n; }).map(function (b, i) {
+            return '<div class="sc-bin"><span>' + (b.source === "remnant" ? "باقي" : "جديد") + " " + (i + 1) + " · " + fmt(b.cap * 10, 0) + " مم</span>" +
+              "<em>" + b.pieces.map(function (p) { return fmt(p * 10, 0); }).join(" + ") + " · هالك " + fmt(b.waste * 10, 0) + " مم</em></div>";
+          }).join("") + "</div></div>";
+      }).join("");
+  } else {
+    html += '<p class="note">جرّبت أعيد ترتيب القطع لكل بند بطريقة تانية (First-Fit Decreasing) وبنفس الأعواد وأنواعها: <b>مفيش ترتيب بيقلل عدد الأعواد المشتراة</b> — يعني الخطة الحالية كفء ومفيش توفير أضمن أقدر أعرضه. مش بحطلك رقم توفير تقديري.</p>';
+  }
+  html += "</section>";
+
+  var all = state.projects.map(function (p) {
+    var comp = pbComputedForProject(p.id);
+    if (!comp.length) return null;
+    var ord = buildOrder(comp);
+    var rr = pbWasteRows(ord);
+    var stockCm = ord.reduce(function (s, r) { return s + r.stockCm; }, 0);
+    var usedCm = ord.reduce(function (s, r) { return s + r.totalCm; }, 0);
+    return { p: p, wasteM: rr.reduce(function (s, r) { return s + r.wasteM; }, 0),
+      cost: rr.reduce(function (s, r) { return s + r.cost; }, 0),
+      util: stockCm > 0 ? (usedCm / stockCm) * 100 : 0,
+      bars: ord.reduce(function (s, r) { return s + r.planBarsCount; }, 0) };
+  }).filter(Boolean);
+  if (all.length > 1) {
+    var activeId = activeProject() ? activeProject().id : null;
+    html += '<section class="card"><h2>كل المشاريع</h2>' +
+      '<p class="note">كل مشروع محسوب لوحده بنفس أسعاره وإعداداته. البواقي من المخزون مشتركة بين المشاريع، فخطة كل مشروع هنا مبنية على إنه بيتنفذ لوحده.</p>' +
+      '<div class="tablewrap"><table class="tbl cards"><thead><tr><th>المشروع</th><th>أعواد مشتراة</th><th>هالك (م)</th><th>تكلفة الهالك</th><th>استغلال</th></tr></thead><tbody>' +
+      all.map(function (a) {
+        var active = a.p.id === activeId;
+        return '<tr' + (active ? ' class="row-active"' : "") + '><td data-label="المشروع" class="bold">' + esc(a.p.name) + (active ? " (المفتوح)" : "") + "</td>" +
+          '<td data-label="أعواد" class="num">' + fmt(a.bars, 0) + "</td>" +
+          '<td data-label="هالك" class="num">' + fmt(a.wasteM, 2) + "</td>" +
+          '<td data-label="التكلفة" class="num">' + money(a.cost) + " " + cur + "</td>" +
+          '<td data-label="استغلال" class="num ' + (a.util < 60 ? "waste-bad" : "") + '">' + fmt(a.util, 1) + "%</td></tr>";
+      }).join("") +
+      "</tbody></table></div></section>";
+  }
+  return html;
+}
+
+/* ================= v6: تحسين خطة التقطيع من البداية =================
+   الهدف: أقل أعواد مشتراة، وبعدها أقل هالك. بنجرّب عدة ترتيبات (Best-Fit
+   Decreasing + محاولات عشوائية ثابتة البذرة + محاولة إلغاء عود كامل) وبنقارن
+   بالخطة القديمة ونختار الأفضل فعليًا، وبنحفظ أرقام "قبل" عشان تبان. */
+function pbPlanShape(usedRemnants, fresh, oversize, price) {
+  var bars = usedRemnants.concat(fresh);
+  return {
+    bars: bars, newBars: fresh, usedRemnants: usedRemnants, oversize: oversize || [],
+    cost: Math.round(fresh.reduce(function (s, b) { return s + (Number(b.unitPrice) || 0); }, 0) * 100) / 100,
+    waste: bars.reduce(function (s, b) { return s + Math.max(0, b.waste); }, 0),
+    standardBarsCount: fresh.filter(function (b) { return b.variant === "standard"; }).length,
+    altBarsCount: fresh.filter(function (b) { return b.variant === "alt"; }).length,
+  };
+}
+function pbBarFits(bar, len, kerf) {
+  return bar.capacity - bar.used - len - (bar.pieces.length ? kerf : 0) >= -1e-9;
+}
+function pbBarPlace(bar, len, kerf) {
+  var need = len + (bar.pieces.length ? kerf : 0);
+  bar.pieces.push(len);
+  bar.used = r2(bar.used + need);
+  bar.waste = r2(bar.capacity - bar.used);
+}
+function pbNewBar(cap, price) {
+  return { capacity: cap, source: "new", variant: "standard", sourceId: null, sourceLength: cap,
+    unitPrice: Math.max(0, Number(price) || 0), pieces: [], used: 0, waste: cap };
+}
+function pbCloneBar(b) {
+  return { capacity: b.capacity, source: b.source, variant: b.variant, sourceId: b.sourceId,
+    sourceLength: b.sourceLength, unitPrice: b.unitPrice, pieces: b.pieces.slice(), used: b.used, waste: b.waste };
+}
+function pbPackOnce(order, remnantDefs, cap, price, kerf, bestFit) {
+  var rem = remnantDefs.map(function (d) {
+    return { capacity: d.capacity, source: "remnant", variant: "remnant", sourceId: d.sourceId,
+      sourceLength: d.capacity, unitPrice: 0, pieces: [], used: 0, waste: d.capacity };
+  });
+  var fresh = [];
+  var pick = function (list, len) {
+    var ok = list.filter(function (b) { return pbBarFits(b, len, kerf); });
+    if (!ok.length) return null;
+    if (!bestFit) return ok[0];
+    ok.sort(function (a, b) { return (a.capacity - a.used) - (b.capacity - b.used); });
+    return ok[0];
+  };
+  for (var i = 0; i < order.length; i++) {
+    var len = order[i];
+    var bar = pick(rem, len) || pick(fresh, len);
+    if (!bar) {
+      if (len > cap + 1e-9) continue;
+      bar = pbNewBar(cap, price);
+      fresh.push(bar);
+    }
+    pbBarPlace(bar, len, kerf);
+  }
+  return { usedRemnants: rem.filter(function (b) { return b.pieces.length; }), fresh: fresh };
+}
+function pbTryEliminate(pack, kerf) {
+  var changed = true, guard = 0;
+  while (changed && guard++ < 40) {
+    changed = false;
+    var fresh = pack.fresh.slice().sort(function (a, b) { return b.waste - a.waste; });
+    for (var i = 0; i < fresh.length; i++) {
+      var victim = fresh[i];
+      var others = fresh.filter(function (b) { return b !== victim; }).map(pbCloneBar);
+      var rem = pack.usedRemnants.map(pbCloneBar);
+      var pieces = victim.pieces.slice().sort(function (a, b) { return b - a; });
+      var ok = true;
+      for (var k = 0; k < pieces.length; k++) {
+        var len = pieces[k];
+        var target = rem.concat(others).filter(function (b) { return pbBarFits(b, len, kerf); })
+          .sort(function (a, b) { return (a.capacity - a.used) - (b.capacity - b.used); })[0];
+        if (!target) { ok = false; break; }
+        pbBarPlace(target, len, kerf);
+      }
+      if (ok) {
+        pack.fresh = others;
+        pack.usedRemnants = rem.filter(function (b) { return b.pieces.length; });
+        changed = true;
+        break;
+      }
+    }
+  }
+  return pack;
+}
+function pbSeedRandom(seedText) {
+  var seed = 2166136261;
+  for (var i = 0; i < seedText.length; i++) { seed ^= seedText.charCodeAt(i); seed = Math.imul(seed, 16777619); }
+  return function () {
+    seed = Math.imul(seed ^ (seed >>> 15), 2246822519);
+    seed ^= seed >>> 13;
+    return (seed >>> 0) / 4294967296;
+  };
+}
+function pbBestPacking(pieces, remnantDefs, cap, price, kerf) {
+  var sorted = pieces.slice().sort(function (a, b) { return b - a; });
+  var best = null;
+  var consider = function (pack) {
+    if (!pack) return;
+    var shape = pbPlanShape(pack.usedRemnants, pack.fresh, [], price);
+    if (!best || shape.newBars.length < best.newBars.length ||
+      (shape.newBars.length === best.newBars.length && shape.waste < best.waste - 1e-9)) best = shape;
+  };
+  consider(pbTryEliminate(pbPackOnce(sorted, remnantDefs, cap, price, kerf, true), kerf));
+  consider(pbTryEliminate(pbPackOnce(sorted, remnantDefs, cap, price, kerf, false), kerf));
+  var rand = pbSeedRandom(sorted.join(",") + "|" + cap + "|" + kerf);
+  var n = sorted.length;
+  var iters = n <= 40 ? 200 : n <= 120 ? 80 : n <= 300 ? 24 : 6;
+  for (var it = 0; it < iters; it++) {
+    var order = sorted.map(function (len) { return { len: len, s: len * (0.7 + rand() * 0.6) }; })
+      .sort(function (a, b) { return b.s - a.s; }).map(function (x) { return x.len; });
+    consider(pbTryEliminate(pbPackOnce(order, remnantDefs, cap, price, kerf, rand() > 0.5), kerf));
+  }
+  return best;
+}
+function pbOptimisedPlan(row, kerf, remnants, pricing) {
+  var base = planBarsWithStock(row.lengths, row.barLen, kerf, remnants, pricing);
+  var baseShape = base && base.newBars ? pbPlanShape(base.usedRemnants || [], base.newBars || [], base.oversize || [], row.price) : null;
+  var out = base;
+  try {
+    var price = Math.max(0, Number(row.price) || 0);
+    var remDefs = (remnants || []).map(function (r) { return { capacity: r.lengthCm, sourceId: r.id }; })
+      .filter(function (d) { return d.capacity > 0; });
+    var best = pbBestPacking(row.lengths, remDefs, row.barLen, price, kerf);
+    if (best && base) {
+      var better = best.cost < base.cost - 1e-9 ||
+        (Math.abs(best.cost - base.cost) <= 1e-9 && best.newBars.length < base.newBars.length) ||
+        (Math.abs(best.cost - base.cost) <= 1e-9 && best.newBars.length === base.newBars.length && best.waste < base.waste - 1e-9);
+      if (better) {
+        best.oversize = base.oversize;
+        best.baseline = base.baseline || base;
+        best.baselineCost = base.baselineCost != null ? base.baselineCost : base.cost;
+        best.chosenCost = best.cost;
+        best.saving = Math.max(0, Math.round(((base.baselineCost != null ? base.baselineCost : base.cost) - best.cost) * 100) / 100);
+        best.optimizationApplied = !!base.optimizationApplied;
+        out = best;
+      }
+    }
+  } catch (e) {
+    if (window.console && console.error) console.error("plan optimisation failed:", e);
+    out = base;
+  }
+  if (out && baseShape) {
+    out.pbBaseBars = baseShape.newBars.length;
+    out.pbBaseWasteCm = baseShape.waste;
+    out.pbBaseCost = baseShape.cost;
+    out.pbBaseAllBars = baseShape.bars.length;
+    out.pbOptBars = out.newBars.length;
+    out.pbOptWasteCm = out.waste;
+    out.pbOptCost = out.cost;
+    out.pbImproved = baseShape.newBars.length > out.newBars.length ||
+      (baseShape.newBars.length === out.newBars.length && baseShape.waste > out.waste + 1e-9);
+  }
+  return out;
+}
+function pbPlanCompareLine(plan, cur) {
+  if (!plan || plan.pbBaseBars == null) return "";
+  var dBars = plan.pbBaseBars - plan.pbOptBars;
+  var dWaste = (plan.pbBaseWasteCm - plan.pbOptWasteCm) / 100;
+  var dMoney = (plan.pbBaseCost || 0) - (plan.pbOptCost || 0);
+  if (!plan.pbImproved) return '<span class="opt-badge same">الترتيب الحالي هو الأفضل اللي قدرنا نوصله</span>';
+  var bits = [];
+  if (dBars > 0) bits.push("<b>" + dBars + "</b> عود أقل");
+  if (dWaste > 0.004) bits.push("<b>" + fmt(dWaste, 2) + "</b> م هالك أقل");
+  if (dMoney > 0.004) bits.push("<b>" + money(dMoney) + " " + esc(cur) + "</b> توفير");
+  return '<span class="opt-badge">محسّن: ' + bits.join(" · ") + "</span>";
+}
+function pbPlanOptTotals(order) {
+  var t = { baseBars: 0, optBars: 0, baseWaste: 0, optWaste: 0, baseCost: 0, optCost: 0, rows: 0, improved: 0, priced: false };
+  (order || []).forEach(function (r) {
+    var p = r.plan;
+    if (!p || p.pbBaseBars == null) return;
+    t.rows++;
+    t.baseBars += p.pbBaseBars; t.optBars += p.pbOptBars;
+    t.baseWaste += p.pbBaseWasteCm; t.optWaste += p.pbOptWasteCm;
+    t.baseCost += p.pbBaseCost || 0; t.optCost += p.pbOptCost || 0;
+    if ((p.pbBaseCost || 0) > 0) t.priced = true;
+    if (p.pbImproved) t.improved++;
+  });
+  t.savedBars = t.baseBars - t.optBars;
+  t.savedWaste = (t.baseWaste - t.optWaste) / 100;
+  t.savedMoney = (t.baseCost || 0) - (t.optCost || 0);
+  return t;
+}
+function pbPlanOptCardHtml(order) {
+  var t = pbPlanOptTotals(order);
+  if (!t.rows) return "";
+  var cur = esc(state.quote.currency);
+  var line = function (l, a, b, unit) {
+    return "<tr><td data-label=\"البند\">" + l + '</td><td data-label="قبل" class="num">' + a + (unit || "") +
+      '</td><td data-label="بعد" class="num bold">' + b + (unit || "") + "</td></tr>";
+  };
+  return '<section class="card opt-card"><h2>التحسين قبل وبعد</h2>' +
+    '<p class="note">الخطة اللي تحت هي أفضل ترتيب قدرنا نوصله: أقل عدد أعواد مشتراة، وبعدها أقل هالك. الجدول ده بيوريك الفرق بين الترتيب القديم والمحسّن — والخطة المطبوعة والـPDF وتقرير الهالك كله شغالين على المحسّن.</p>' +
+    '<div class="tablewrap"><table class="tbl cards"><thead><tr><th>البند</th><th>قبل التحسين</th><th>بعد التحسين</th></tr></thead><tbody>' +
+    line("أعواد مشتراة", fmt(t.baseBars, 0), fmt(t.optBars, 0), " عود") +
+    line("الهالك", fmt(t.baseWaste / 100, 2), fmt(t.optWaste / 100, 2), " م") +
+    (t.priced ? line("تكلفة الأعواد", money(t.baseCost) + " " + cur, money(t.optCost) + " " + cur, "") : "") +
+    "</tbody></table></div>" +
+    (t.savedBars > 0 || t.savedWaste > 0.004 || t.savedMoney > 0.004
+      ? '<p class="opt-summary">التحسين وفّر <b>' + (t.savedBars > 0 ? fmt(t.savedBars, 0) + " عود" : "") +
+        (t.savedBars > 0 && (t.savedWaste > 0.004 || t.savedMoney > 0.004) ? " + " : "") +
+        (t.savedWaste > 0.004 ? "<b>" + fmt(t.savedWaste, 2) + "</b> م هالك" : "") +
+        (t.savedMoney > 0.004 ? " = <b>" + money(t.savedMoney) + " " + cur + "</b>" : "") + "</p>"
+      : '<p class="note">مفيش ترتيب أحسن من اللي في الخطة على البيانات دي — الترتيب الحالي هو الأفضل اللي قدرنا نوصله.</p>') +
+    "</section>";
+}
+function pbPlanOptPdfHtml(order) {
+  var t = pbPlanOptTotals(order);
+  if (!t.rows) return "";
+  var cur = esc(state.quote.currency);
+  var changed = t.savedBars > 0 || t.savedWaste > 0.004;
+  return '<p class="rp-intro" style="background:#F2FBF8;border:1px solid #B7E0D5;border-radius:8px;padding:7px 10px">' +
+    "<b>الخطة دي محسّنة:</b> أعواد مشتراة <b>" + fmt(t.baseBars, 0) + "</b> ← <b>" + fmt(t.optBars, 0) + "</b> · هالك <b>" +
+    fmt(t.baseWaste / 100, 2) + "</b> م ← <b>" + fmt(t.optWaste / 100, 2) + "</b> م" +
+    (t.priced ? " · تكلفة الأعواد <b>" + money(t.baseCost) + "</b> ← <b>" + money(t.optCost) + " " + cur + "</b>" : "") +
+    (changed ? " · <b>التوفير " + (t.savedBars > 0 ? fmt(t.savedBars, 0) + " عود" : "") +
+      (t.savedMoney > 0.004 ? (t.savedBars > 0 ? " = " : "") + money(t.savedMoney) + " " + cur : "") + "</b>" : " · مفيش ترتيب أحسن متاح") +
+    "</p>";
+}
 
 </script>
 </body>
