@@ -3,7 +3,7 @@
    يفتح آخر نسخة محفوظة. الملفات الثابتة: من الكاش الأول.
    أي تعديل في index.html محتاج ترفع sw.js معاه (أو تزود رقم CACHE) عشان
    الأجهزة تاخد النسخة الجديدة. */
-const CACHE = "saraya-2026-12-13-1";
+const CACHE = "saraya-2026-12-14-1";
 const ASSETS = ["./", "index.html", "manifest.webmanifest"];
 
 self.addEventListener("install", (e) => {
