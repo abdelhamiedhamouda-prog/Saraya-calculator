@@ -1131,6 +1131,15 @@ button {transition:background .16s ease,border-color .16s ease,box-shadow .16s e
 @media (max-width:760px){#reportOverlay .report-profile-panel{margin:10px 8px 2px;padding:12px;display:block}#reportOverlay .report-profile-panel>div:first-child{margin-bottom:10px}#reportOverlay .report-profile-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}#reportOverlay .report-profile{min-height:54px;padding:7px 8px}}
 @media print{#reportOverlay .report-profile-panel{display:none}}
 
+/* إضافات إدارة المشروع والقوالب */
+.card-subtle{margin-top:1rem;padding:1rem;border:1px solid var(--border);border-radius:16px;background:var(--bg)}
+.pro-inline-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:.75rem}.pro-inline-head small,.pro-template-item small{display:block;color:var(--dim);font-size:.78rem;margin-top:.2rem}
+.pro-template-list{display:grid;gap:.55rem}.pro-template-item{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.65rem .75rem;background:var(--surface);border:1px solid var(--border);border-radius:12px}.pro-template-item span:last-child{display:flex;gap:.35rem;flex-wrap:wrap}
+.pro-chart-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(220px,1fr);gap:1.25rem;margin-top:1.1rem}.pro-chart-grid h3{font-size:1rem;margin:.2rem 0 .75rem}.pro-bar-row{display:grid;grid-template-columns:minmax(90px,1fr) 2fr 30px;align-items:center;gap:.5rem;margin:.55rem 0;font-size:.82rem}.pro-bar-row>div{height:10px;background:var(--border);border-radius:99px;overflow:hidden}.pro-bar-row i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#0f766e,#22c55e)}
+.pro-history{display:grid;gap:.5rem}.pro-history>div{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;padding:.55rem .65rem;border:1px solid var(--border);border-radius:10px;background:var(--bg)}.pro-history small{color:var(--dim);font-size:.75rem}.pro-donut{width:110px;height:110px;border-radius:50%;display:grid;place-items:center;margin:.5rem auto;background:conic-gradient(#0f766e 0 68%,var(--border) 68% 100%)}.pro-donut b{width:78px;height:78px;border-radius:50%;display:grid;place-items:center;background:var(--surface)}
+.success{color:#047857;background:#ecfdf5;border:1px solid #a7f3d0;padding:.75rem;border-radius:10px}
+@media(max-width:650px){.pro-inline-head{align-items:flex-start;flex-direction:column}.pro-template-item{align-items:flex-start;flex-direction:column}.pro-chart-grid{grid-template-columns:1fr}.pro-bar-row{grid-template-columns:100px 1fr 25px}}
+
 </style>
 </head>
 <body>
@@ -10469,7 +10478,36 @@ document.addEventListener("click", function (e) {
       grid.before(details);
       details.append(grid);
     });
+    enhanceWindowTemplates(first);
   }
+
+  const PRO_STORE = "saraya-pro-enhancements-v1";
+  const proStore = () => { try { return JSON.parse(localStorage.getItem(PRO_STORE) || "{}"); } catch (_) { return {}; } };
+  const saveProStore = data => { try { localStorage.setItem(PRO_STORE, JSON.stringify(data)); } catch (_) {} };
+  const projectKey = () => String(activeProject()?.id || state.activeProjectId || 1);
+  const num = v => Number(v) || 0;
+  const stageLabel = k => (TRACKING_STATUSES.find(x => x[0] === k)?.[1]) || k || "—";
+  function projectMeta() { const s = proStore(); s.projects ||= {}; const k = projectKey(); s.projects[k] ||= { history: [], approval: {} }; return { s, m: s.projects[k] }; }
+  function enhanceWindowTemplates(first) {
+    if (!first || first.querySelector(".pro-template-box")) return;
+    const s = proStore(); s.templates ||= [];
+    const box = document.createElement("section"); box.className = "pro-template-box card-subtle";
+    box.innerHTML = '<div class="pro-inline-head"><div><b>قوالب الشبابيك</b><small>احفظ مقاسًا متكررًا واستعمله كبداية لشباك جديد</small></div><button type="button" class="btn btn-sm" data-pro-template-save>حفظ النموذج كقالب</button></div><div class="pro-template-list">' +
+      (s.templates.length ? s.templates.map(t => '<div class="pro-template-item"><span><b>' + esc(t.name) + '</b><small>' + esc(t.systemName || "قالب") + ' · ' + esc(t.width) + ' × ' + esc(t.height) + ' مم</small></span><span><button type="button" class="btn btn-sm" data-pro-template-apply="' + esc(t.id) + '">تطبيق</button><button type="button" class="btn btn-sm btn-danger" data-pro-template-delete="' + esc(t.id) + '">حذف</button></span></div>').join("") : '<span class="muted">مفيش قوالب محفوظة لسه.</span>') + '</div>';
+    first.append(box);
+  }
+  function addStageHistory(next, note) { const { s, m } = projectMeta(); const prev = m.history.at(-1)?.to || state.tracking?.status || "quote"; if (prev !== next) m.history.push({ from: prev, to: next, note: note || "", at: new Date().toISOString() }); m.history = m.history.slice(-30); saveProStore(s); }
+  function appendManagementPanel() {
+    const host = document.getElementById("tabContent"); if (!host || host.querySelector(".pro-management-panel")) return;
+    const cs = computedWindows(), systems = {}; cs.forEach(c => { const k = c.sys?.name || "غير محدد"; systems[k] = (systems[k] || 0) + num(c.win?.qty); }); const max = Math.max(1, ...Object.values(systems));
+    const { m } = projectMeta(), paid = state.tracking?.payments?.reduce((a, p) => a + num(p.amount), 0) || 0, contract = num(state.tracking?.contractOverride);
+    const p = document.createElement("section"); p.className = "card pro-management-panel";
+    p.innerHTML = '<div class="pro-inline-head"><div><h2>لوحة الإدارة</h2><small>مؤشرات المشروع الحالي من البيانات المسجلة</small></div><span class="statuspill">' + esc(stageLabel(state.tracking?.status)) + '</span></div><div class="kpirow"><div class="kpibox"><div class="l">عدد الشبابيك</div><div class="v">' + cs.length + '</div></div><div class="kpibox"><div class="l">المساحة</div><div class="v">' + cs.reduce((a, c) => a + num(c.win?.width_cm) * num(c.win?.height_cm) * num(c.win?.qty) / 10000, 0).toFixed(2) + ' م²</div></div><div class="kpibox"><div class="l">المدفوع</div><div class="v">' + money(paid) + '</div></div><div class="kpibox"><div class="l">نسبة السداد</div><div class="v">' + (contract ? Math.round(paid / contract * 100) : 0) + '%</div></div></div><div class="pro-chart-grid"><div><h3>توزيع الأنظمة</h3>' + Object.entries(systems).map(([k, v]) => '<div class="pro-bar-row"><span>' + esc(k) + '</span><div><i style="width:' + (v / max * 100) + '%"></i></div><b>' + v + '</b></div>').join("") + (cs.length ? "" : '<span class="muted">أضف شبابيك لعرض الرسم.</span>') + '</div><div><h3>سجل المراحل</h3><div class="pro-history">' + (m.history.length ? m.history.slice(-5).reverse().map(x => '<div><span class="chip">' + esc(stageLabel(x.to)) + '</span><small>' + new Date(x.at).toLocaleDateString("ar-EG") + '</small></div>').join("") : '<span class="muted">سيظهر هنا أول تغيير للحالة.</span>') + '</div></div></div>';
+    host.append(p);
+  }
+  function appendTrackingHistory() { const host = document.getElementById("tabContent"); if (!host || host.querySelector(".pro-stage-panel")) return; const { m } = projectMeta(); const p = document.createElement("section"); p.className = "card pro-stage-panel"; p.innerHTML = '<h2>سجل انتقالات المراحل</h2><p class="note">كل تغيير للحالة بيتسجل بالتاريخ والملاحظة.</p><div class="pro-history">' + (m.history.length ? m.history.slice().reverse().map(x => '<div><span class="chip">' + esc(stageLabel(x.from)) + ' ← ' + esc(stageLabel(x.to)) + '</span><small>' + new Date(x.at).toLocaleString("ar-EG") + '</small><span>' + esc(x.note || "بدون ملاحظة") + '</span></div>').join("") : '<span class="muted">غيّر حالة المشروع لبدء السجل.</span>') + '</div>'; host.append(p); }
+  function appendQuoteApproval() { const host = document.getElementById("tabContent"); if (!host || host.querySelector(".pro-approval-panel")) return; const { m } = projectMeta(), a = m.approval || {}; const p = document.createElement("section"); p.className = "card pro-approval-panel"; p.innerHTML = '<div class="pro-inline-head"><div><h2>اعتماد عرض السعر</h2><small>ثبت نسخة العرض قبل بدء التنفيذ</small></div><span class="statuspill">' + (a.status === "approved" ? "معتمد" : "في انتظار الاعتماد") + '</span></div>' + (a.status === "approved" ? '<p class="success">تم اعتماد النسخة رقم ' + esc(a.revision || 1) + ' بتاريخ ' + esc(new Date(a.at).toLocaleString("ar-EG")) + '</p>' : '<label class="field">ملاحظة الاعتماد<textarea class="input" id="proApprovalNote" placeholder="مثال: تم اعتماد الأسعار والمقاسات"></textarea></label><div class="actions"><button type="button" class="btn-primary" data-pro-approve-quote>اعتماد عرض السعر</button></div>'); host.append(p); if (a.status === "approved") host.querySelectorAll("[data-quote-field], input, select, textarea").forEach(x => { if (!x.closest(".pro-approval-panel")) { x.disabled = true; x.title = "النسخة معتمدة — أنشئ Revision جديدة قبل التعديل"; } }); }
+  function appendPurchaseApproval() { const host = document.getElementById("tabContent"); if (!host || host.querySelector(".pro-purchase-approval")) return; const { s, m } = projectMeta(); const a = m.purchaseApproval || {}; const p = document.createElement("section"); p.className = "card pro-purchase-approval"; p.innerHTML = '<div class="pro-inline-head"><div><h2>اعتماد أمر الشراء</h2><small>احفظ Snapshot للاحتياج قبل إرسال الطلب للمورد</small></div><span class="statuspill">' + (a.status === "approved" ? "معتمد" : "مسودة") + '</span></div>' + (a.status === "approved" ? '<p class="success">تم اعتماد أمر الشراء رقم ' + esc(a.number || "PO-1") + ' بتاريخ ' + esc(new Date(a.at).toLocaleString("ar-EG")) + '</p>' : '<div class="actions"><button type="button" class="btn-primary" data-pro-approve-purchase>اعتماد Snapshot الاحتياج الحالي</button></div>'); host.append(p); }
 
   function refreshUI(result) {
     document.getElementById("proTitle").textContent = (TABS.find(t => t.id === state.tab) || {}).label || "المشروع";
@@ -10481,6 +10519,10 @@ document.addEventListener("click", function (e) {
       document.getElementById("alertsBox").hidden = true;
     }
     enhanceForm();
+    if (state.tab === "dashboard") appendManagementPanel();
+    if (state.tab === "tracking") appendTrackingHistory();
+    if (state.tab === "quote") appendQuoteApproval();
+    if (state.tab === "purchase") appendPurchaseApproval();
     document.querySelectorAll(".pro-bottom-nav [data-pro-view]").forEach(b => {
       const selected = b.dataset.proView === state.tab ||
         (b.dataset.proView === "windows" && ["quick", "survey", "import"].includes(state.tab)) ||
@@ -10524,6 +10566,14 @@ document.addEventListener("click", function (e) {
   document.addEventListener("click", e => {
     const b = e.target.closest("button");
     if (!b) return;
+    if (b.matches("[data-pro-template-save]")) {
+      const s = proStore(); s.templates ||= []; const sys = systemById(state.form.systemId);
+      s.templates.push({ id: "t" + Date.now(), name: state.form.code || (sys?.name || "قالب جديد"), systemId: state.form.systemId, systemName: sys?.name || "", code: state.form.code || "", width: state.form.width || "", height: state.form.height || "", qty: state.form.qty || "1", color: state.form.color || "", location: state.form.location || "", note: state.form.note || "" }); saveProStore(s); renderAll(); return;
+    }
+    if (b.matches("[data-pro-template-apply]")) { const t = (proStore().templates || []).find(x => String(x.id) === String(b.dataset.proTemplateApply)); if (t) { state.form = Object.assign({}, state.form, { editingId: null, systemId: t.systemId, code: t.code, width: t.width, height: t.height, qty: t.qty, color: t.color, location: t.location, note: t.note, error: "" }); renderAll(); } return; }
+    if (b.matches("[data-pro-template-delete]")) { const s = proStore(); s.templates = (s.templates || []).filter(x => String(x.id) !== String(b.dataset.proTemplateDelete)); saveProStore(s); renderAll(); return; }
+    if (b.matches("[data-pro-approve-quote]")) { const { s, m } = projectMeta(); m.approval = { status: "approved", revision: num(m.approval?.revision) + 1 || 1, note: document.getElementById("proApprovalNote")?.value || "", at: new Date().toISOString() }; saveProStore(s); renderAll(); return; }
+    if (b.matches("[data-pro-approve-purchase]")) { const { s, m } = projectMeta(); m.purchaseApproval = { status: "approved", number: "PO-" + Date.now().toString().slice(-6), at: new Date().toISOString(), snapshot: JSON.stringify(state.purchaseOrders || []) }; saveProStore(s); renderAll(); return; }
     // Capture the selection while the old nav button is still attached.
     // Original renderAll replaces nav.innerHTML before later bubble listeners.
     if (b.dataset.action === "tab" && b.closest("#tabs")) {
@@ -10541,6 +10591,9 @@ document.addEventListener("click", function (e) {
       const idx = flat.indexOf(state.tab), step = b.id === "navNext" ? 1 : -1;
       if (flat[idx + step]) go(flat[idx + step]);
     }
+  }, true);
+  document.addEventListener("change", e => {
+    if (e.target.matches('[data-tracking="status"]')) addStageHistory(e.target.value, "تغيير الحالة من شاشة المتابعة");
   }, true);
 
   // Accessible bottom sheets; the desktop sidebar remains ordinary navigation.
