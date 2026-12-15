@@ -1082,6 +1082,55 @@ button {transition:background .16s ease,border-color .16s ease,box-shadow .16s e
 @media(prefers-reduced-motion:reduce) {html {scroll-behavior:auto}*,*::before,*::after {transition:none!important;animation:none!important}}
 @media print {#app,.pro-bottom-nav {display:none!important}}
 
+/* Report workspace: profile chooser and preview chrome */
+#reportOverlay .report-bar-title{display:flex;flex-direction:column;gap:1px;min-width:210px;margin-inline-end:auto}
+#reportOverlay .report-bar-title .t{font-size:16px;line-height:1.35}
+#reportOverlay .report-bar-title small{font-size:11px;color:#d9e4f2;font-weight:500}
+#reportOverlay .report-profile-panel{max-width:1120px;margin:16px auto 4px;padding:14px 16px;background:#f8fafc;border:1px solid #d5deea;border-radius:14px;display:flex;align-items:center;gap:18px;box-shadow:0 5px 18px rgba(10,26,45,.12)}
+#reportOverlay .report-profile-panel>div:first-child{min-width:190px;display:flex;flex-direction:column;gap:3px;color:#17233b}
+#reportOverlay .report-profile-panel strong{font-size:14px}
+#reportOverlay .report-profile-panel small{font-size:11px;color:#64748f;line-height:1.5}
+#reportOverlay .report-profile-grid{display:grid;grid-template-columns:repeat(5,minmax(130px,1fr));gap:8px;flex:1}
+#reportOverlay .report-profile{display:flex;align-items:center;gap:8px;text-align:right;background:#fff;border:1px solid #c9d4e4;color:#17233b;border-radius:10px;padding:9px 10px;min-height:58px;cursor:pointer;font-family:inherit}
+#reportOverlay .report-profile:hover{border-color:#1b365d;box-shadow:0 2px 8px rgba(27,54,93,.12)}
+#reportOverlay .report-profile.active{background:#1b365d;color:#fff;border-color:#1b365d;box-shadow:0 3px 10px rgba(27,54,93,.2)}
+#reportOverlay .report-profile-icon{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:#eef2f7;color:#1b365d;flex:none}
+#reportOverlay .report-profile.active .report-profile-icon{background:#b5121b;color:#fff}
+#reportOverlay .report-profile-icon svg{width:16px;height:16px}
+#reportOverlay .report-profile b,#reportOverlay .report-profile small{display:block;line-height:1.35}
+#reportOverlay .report-profile b{font-size:11.5px}
+#reportOverlay .report-profile small{font-size:9.5px;color:#64748f;margin-top:2px}
+#reportOverlay .report-profile.active small{color:#d9e4f2}
+@media (max-width:760px){
+  #reportOverlay .report-profile-panel{margin:10px 8px 2px;padding:12px;display:block}
+  #reportOverlay .report-profile-panel>div:first-child{margin-bottom:10px}
+  #reportOverlay .report-profile-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  #reportOverlay .report-profile{min-height:54px;padding:7px 8px}
+  #reportOverlay .report-bar-title{min-width:145px}
+  #reportOverlay .report-bar-title .t{font-size:14px}
+}
+@media print{#reportOverlay .report-profile-panel{display:none}}
+
+/* Report workspace: profile chooser and preview chrome */
+#reportOverlay .report-bar-title{display:flex;flex-direction:column;gap:1px;min-width:210px;margin-inline-end:auto}
+#reportOverlay .report-profile-panel{max-width:1120px;margin:16px auto 4px;padding:14px 16px;background:#f8fafc;border:1px solid #d5deea;border-radius:14px;display:flex;align-items:center;gap:18px;box-shadow:0 5px 18px rgba(10,26,45,.12)}
+#reportOverlay .report-profile-panel>div:first-child{min-width:190px;display:flex;flex-direction:column;gap:3px;color:#17233b}
+#reportOverlay .report-profile-panel strong{font-size:14px}
+#reportOverlay .report-profile-panel small{font-size:11px;color:#64748f;line-height:1.5}
+#reportOverlay .report-profile-grid{display:grid;grid-template-columns:repeat(5,minmax(130px,1fr));gap:8px;flex:1}
+#reportOverlay .report-profile{display:flex;align-items:center;gap:8px;text-align:right;background:#fff;border:1px solid #c9d4e4;color:#17233b;border-radius:10px;padding:9px 10px;min-height:58px;cursor:pointer;font-family:inherit}
+#reportOverlay .report-profile:hover{border-color:#1b365d;box-shadow:0 2px 8px rgba(27,54,93,.12)}
+#reportOverlay .report-profile.active{background:#1b365d;color:#fff;border-color:#1b365d;box-shadow:0 3px 10px rgba(27,54,93,.2)}
+#reportOverlay .report-profile-icon{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:#eef2f7;color:#1b365d;flex:none}
+#reportOverlay .report-profile.active .report-profile-icon{background:#b5121b;color:#fff}
+#reportOverlay .report-profile-icon svg{width:16px;height:16px}
+#reportOverlay .report-profile b,#reportOverlay .report-profile small{display:block;line-height:1.35}
+#reportOverlay .report-profile b{font-size:11.5px}
+#reportOverlay .report-profile small{font-size:9.5px;color:#64748f;margin-top:2px}
+#reportOverlay .report-profile.active small{color:#d9e4f2}
+@media (max-width:760px){#reportOverlay .report-profile-panel{margin:10px 8px 2px;padding:12px;display:block}#reportOverlay .report-profile-panel>div:first-child{margin-bottom:10px}#reportOverlay .report-profile-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}#reportOverlay .report-profile{min-height:54px;padding:7px 8px}}
+@media print{#reportOverlay .report-profile-panel{display:none}}
+
 </style>
 </head>
 <body>
@@ -10528,6 +10577,54 @@ document.addEventListener("click", function (e) {
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   });
 
+  /* تقرير بقوالب موجهة: فلترة صفحات العرض فقط، دون تغيير الحسابات أو الأصل. */
+  const REPORT_PROFILES = {
+    full: ["التقرير الكامل", "كل صفحات المشروع", "file"],
+    client: ["عرض سعر للعميل", "الأسعار والشروط فقط", "receipt"],
+    workshop: ["ملف الورشة", "التصنيع والقص والخامات", "scissors"],
+    management: ["تقرير الإدارة", "التكلفة والربح والمتابعة", "chart"],
+    purchasing: ["تقرير المشتريات", "الاحتياج والمخزون والطلبات", "package"]
+  };
+  let reportProfile = "full";
+  const originalBuildReportPages = buildReportPages;
+  buildReportPages = function () {
+    if (reportProfile === "full") return originalBuildReportPages();
+    const computed = computedWindows();
+    if (!computed.length) return null;
+    if (reportProfile === "client") {
+      const work = document.getElementById("pdfWork"); work.hidden = false;
+      const pages = paginateReport(quoteSections(computed), { project: activeProject()?.name || "مشروع", date: new Date().toLocaleDateString("ar-EG"), docTitle: REPORT_PROFILES.client[0] }, work);
+      return { pages, meta: { project: activeProject()?.name || "مشروع" } };
+    }
+    const built = originalBuildReportPages();
+    if (!built) return null;
+    const keep = {
+      workshop: t => t.indexOf("ورقة تصنيع") === 0 || t.indexOf("طلبية الألومنيوم") === 0 || t.indexOf("أوردر الزجاج") === 0 || t.indexOf("السلك المجمع") === 0 || t.indexOf("خطة تقطيع") === 0,
+      management: t => ["الملخص التنفيذي", "الإكسسوار والتكلفة والربح", "متابعة المشروع والدفعات", "فحص المقاسات قبل التصنيع", "وزن الألومنيوم وسعر الكيلو"].includes(t),
+      purchasing: t => ["طلبية الألومنيوم المجمعة", "أوردر الزجاج المجمع بالمقاس", "السلك المجمع بالمقاس", "أوامر الشراء ومخزون الخامات", "خطة تقطيع البارات"].includes(t)
+    }[reportProfile];
+    if (!keep) return built;
+    const pages = built.pages.filter(pg => keep(pg.querySelector(".rp-sec-title")?.textContent?.trim() || ""));
+    pages.forEach((pg, i) => { const n = pg.querySelector(".rp-num"), total = pg.querySelector(".rp-total"); if (n) n.textContent = String(i + 1); if (total) total.textContent = String(pages.length); });
+    return { pages, meta: built.meta };
+  };
+  const originalShowReportOverlay = showReportOverlay;
+  showReportOverlay = async function () {
+    await originalShowReportOverlay();
+    const overlay = document.getElementById("reportOverlay");
+    if (overlay.hidden || overlay.querySelector(".report-profile-panel")) return;
+    const panel = document.createElement("div"); panel.className = "report-profile-panel";
+    panel.innerHTML = '<div><strong>اختار شكل التقرير</strong><small>نفس بيانات المشروع، لكن كل قالب موجه لاستخدام مختلف</small></div><div class="report-profile-grid">' +
+      Object.entries(REPORT_PROFILES).map(([key, item]) => '<button type="button" class="report-profile' + (key === reportProfile ? " active" : "") + '" data-pro-report-profile="' + key + '"><span class="report-profile-icon">' + icon(item[2]) + '</span><span><b>' + item[0] + '</b><small>' + item[1] + '</small></span></button>').join("") + '</div>';
+    overlay.querySelector("#reportPages").before(panel);
+    const title = overlay.querySelector(".bar .t"); if (title) title.textContent = REPORT_PROFILES[reportProfile][0] + " — " + overlay.querySelectorAll(".page-slot").length + " صفحة";
+    decorateIcons(panel);
+  };
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-pro-report-profile]"); if (!b) return;
+    const next = b.dataset.proReportProfile; if (!REPORT_PROFILES[next] || next === reportProfile) return;
+    reportProfile = next; lastReportClones = null; showReportOverlay().catch(() => {});
+  });
   makeShell();
   let dark = false;
   try { dark = localStorage.getItem("saraya-pro-theme") === "dark"; } catch (_) { /* use light default */ }
